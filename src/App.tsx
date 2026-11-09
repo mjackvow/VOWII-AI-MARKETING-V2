@@ -57,6 +57,7 @@ export default function App() {
   const pending = <p className="px-6 pt-32 text-neutral-300" role="status">Loading…</p>;
 
   if (currentPage === 'admin') return <Suspense fallback={pending}><AdminPortal onBackToSite={() => handleNavigate('home')} /></Suspense>;
+  if (currentPage === 'dashboard') return <Suspense fallback={pending}><Dashboard key={route} /></Suspense>;
 
   return (
     <div className="min-h-screen bg-[#050505] text-neutral-100 font-sans selection:bg-blue-500/30 selection:text-white flex flex-col">
@@ -142,7 +143,6 @@ export default function App() {
         )}
 
         <Suspense fallback={pending}>
-          {currentPage === 'dashboard' && <Dashboard key={route.split('?')[1] || 'dashboard'} />}
           {currentPage === 'blog' && <Blog slug={slug} go={go} />}
           {currentPage === 'auth' && <Recovery recover={new URLSearchParams(location.search).get('mode') === 'recovery'} onComplete={() => handleNavigate('dashboard')} />}
         </Suspense>

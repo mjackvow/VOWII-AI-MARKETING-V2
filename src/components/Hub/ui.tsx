@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-export const input = 'w-full rounded-xl border border-white/15 bg-[#080d17] px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500';
-export const primary = 'inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50';
-export const secondary = 'inline-flex items-center justify-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-neutral-100 hover:bg-white/10 disabled:opacity-50';
-export const panel = 'rounded-2xl border border-white/10 bg-white/[0.035] p-5 sm:p-6';
+export const input = 'hub-input w-full rounded-xl border border-white/15 bg-[#080d17] px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+export const primary = 'hub-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50';
+export const secondary = 'hub-secondary inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-neutral-100 hover:bg-white/10 disabled:opacity-50';
+export const panel = 'hub-panel rounded-2xl border border-white/10 bg-white/[0.035] p-5 sm:p-6';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="grid gap-1.5 text-sm text-neutral-300"><span>{label}</span>{children}</label>;

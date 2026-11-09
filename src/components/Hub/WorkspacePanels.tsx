@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Coins, Download, FolderOpen, PackageCheck, Sparkles, Wallet } from 'lucide-react';
 import { VOWII_SERVICES } from '@/data/servicesData';
 import { billing } from '@/data/toolCatalog';
 import { api, submitCheckout, supabase, type Checkout } from '@/lib/supabase';
@@ -76,16 +77,21 @@ export function Assets({ data, mutate, actor }: { data: Snapshot; mutate: Mutate
     catch (error) { await bucket.remove([path]); throw error; }
   }
   const generated = data.jobs.filter(job => job.result?.asset).map(job => ({ path: job.result!.asset!, label: `Generated ${job.tool} image`, created_at: job.created_at }));
-  return <section className={panel}><h2 className="mb-4 text-xl font-bold">Asset Library</h2>
-    <DataForm label="Upload to workspace" action={upload}>
-      <Field label="JPEG, PNG, WebP, PDF or text, up to 5 MB"><input className={input} type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required /></Field>
-    </DataForm>
-    <ErrorNotice message={error} />
-    <ul className="mt-4 divide-y divide-white/10">{[...data.assets, ...generated].map(asset => <li key={asset.path} className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <span className="break-all text-sm">{asset.label} · {date(asset.created_at)}</span>
-      <button className={secondary} onClick={() => openAsset(asset.path).catch(error => setError(messageOf(error)))}>Download</button>
-    </li>)}</ul>
-  </section>;
+  const assets = [...data.assets, ...generated];
+  return <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
+    <section className={panel}><h2 className="mb-4 text-xl font-bold">Upload a file</h2>
+      <DataForm label="Upload to workspace" action={upload}>
+        <Field label="JPEG, PNG, WebP, PDF or text, up to 5 MB"><input className={input} type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required /></Field>
+      </DataForm>
+    </section>
+    <section className={panel}><h2 className="text-xl font-bold">Workspace files</h2>
+      <ErrorNotice message={error} />
+      {assets.length ? <ul className="mt-4 divide-y divide-[var(--hub-border)]">{assets.map(asset => <li key={asset.path} className="flex flex-wrap items-center justify-between gap-2 py-3">
+        <div className="min-w-0"><p className="break-words text-sm font-semibold">{asset.label}</p><p className="mt-1 text-xs text-slate-400">{date(asset.created_at)}</p></div>
+        <button className={secondary} onClick={() => openAsset(asset.path).catch(error => setError(messageOf(error)))}><Download size={15} aria-hidden="true" /> Download</button>
+      </li>)}</ul> : <div className="mt-4 rounded-xl border border-dashed border-[var(--hub-border)] p-5 text-center text-sm text-slate-300"><FolderOpen size={20} className="mx-auto mb-2 text-blue-200" aria-hidden="true" /> Uploads and generated images will appear here.</div>}
+    </section>
+  </div>;
 }
 
 export function Leads({ data, mutate }: { data: Snapshot; mutate: Mutate }) {
@@ -113,7 +119,7 @@ export function Leads({ data, mutate }: { data: Snapshot; mutate: Mutate }) {
 export function Services({ data, selected, job }: { data: Snapshot; selected: string; job: string }) {
   const [serviceId, setServiceId] = useState(selected || 'web');
   const service = VOWII_SERVICES.find(item => item.id === serviceId) ?? VOWII_SERVICES[0];
-  return <section className={panel}><h2 className="mb-4 text-xl font-bold">Managed Services</h2>
+  return <section className={panel}><h2 className="mb-4 text-xl font-bold">Request a service</h2>
     <DataForm label={`Continue to PayFast · ${money(service.priceZAR * 100)}`} action={async values => {
       submitCheckout(await api<Checkout>('checkout', { ...Object.fromEntries(values), assets: values.getAll('assets'), workspace: data.workspace.id, kind: 'service', service_id: service.id, job }));
     }}>
@@ -133,11 +139,12 @@ export function Services({ data, selected, job }: { data: Snapshot; selected: st
 }
 
 export function Orders({ data, mutate }: { data: Snapshot; mutate: Mutate }) {
-  return <section className={panel}><h2 className="text-xl font-bold">Orders & Approvals</h2>
-    {!data.orders.length && <p className="mt-3 text-sm text-neutral-400">Managed-service orders will appear here.</p>}
+  return <section className={panel}><h2 className="text-xl font-bold">Service orders</h2>
+    {!data.orders.length && <div className="mt-4 rounded-xl border border-dashed border-[var(--hub-border)] p-5 text-center text-sm text-slate-300"><PackageCheck size={20} className="mx-auto mb-2 text-blue-200" aria-hidden="true" /> Managed-service orders will appear here.</div>}
     {data.orders.map(order => <article key={order.id} className="mt-4 grid gap-3 border-t border-white/10 pt-4">
-      <div><h3 className="font-semibold">{VOWII_SERVICES.find(item => item.id === order.service_id)?.title || order.service_id}</h3>
-        <p className="text-sm text-neutral-400">{order.status} · {date(order.created_at)}</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{VOWII_SERVICES.find(item => item.id === order.service_id)?.title || order.service_id}</h3>
+        <p className="mt-1 text-sm text-slate-400">{date(order.created_at)}</p></div>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${order.status === 'Client Review' ? 'bg-amber-300/12 text-amber-100' : 'bg-blue-300/12 text-blue-100'}`}>{order.status}</span></div>
       {order.public_update && <p className="whitespace-pre-wrap text-sm text-neutral-200">{order.public_update}</p>}
       {order.status === 'Client Review' && <DataForm label="Submit review" action={values => mutate('order_review', { id: order.id, approve: values.get('decision') === 'approve', feedback: values.get('feedback') })}>
         <Field label="Decision"><select className={input} name="decision"><option value="approve">Approve delivery</option><option value="revision">Request revision</option></select></Field>
@@ -175,32 +182,45 @@ export function Billing({ data, sandbox, refresh }: { data: Snapshot; sandbox: b
     try { submitCheckout(await api<Checkout>('checkout', { kind, workspace: data.workspace.id })); }
     catch (error) { setError(messageOf(error)); setBusy(false); }
   }
-  return <section className={panel}><h2 className="text-xl font-bold">Credits & Billing</h2>
-    <p className="mt-2 text-sm text-neutral-300">{data.wallet.premium ? 'Premium' : 'Free'} · {data.wallet.monthly} monthly credits, refreshing {date(data.wallet.ends)} · {data.wallet.purchased} purchased credits</p>
-    <p className="mt-2 text-sm text-neutral-400">Monthly credits are used first. Purchased credits carry forward. Free accounts receive {billing.freeCredits} credits per month.</p>
-    {data.owner && sandbox && <div className="mt-4">
-      <button className={primary} disabled={busy} onClick={simulate}>Simulate {billing.topup.credits}-credit top-up</button>
-      <p className="mt-2 text-sm text-neutral-400">Adds test credits and records a simulated receipt.</p>
-    </div>}
-    {data.owner && <div className="mt-4 flex flex-wrap gap-3">
-      <button className={secondary} disabled={busy} onClick={() => start('topup')}>Add {billing.topup.credits} credits · {money(billing.topup.amountCents)}</button>
-      <button className={primary} disabled={busy || data.wallet.premium} onClick={() => start('premium')}>Premium · {money(billing.premium.amountCents)}/month · {billing.premium.credits} credits</button>
-    </div>}
-    {data.wallet.premium && <p className="mt-3 text-sm text-neutral-400">Premium renews monthly. Contact support for help managing the PayFast subscription.</p>}
-    <ErrorNotice message={error} />
-    {notice && <p role="status" className="mt-3 text-sm text-emerald-300">{notice}</p>}
-    <h3 className="mt-5 font-semibold">Confirmed payments</h3>
-    <ul className="mt-2 divide-y divide-white/10">{data.payments.map(payment => <li key={payment.external_id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
-      <span>{payment.label} · {date(payment.created_at)}</span><span>{money(payment.cents)} · Ref {payment.external_id}</span>
-    </li>)}</ul>
-    {!data.payments.length && <p className="mt-2 text-sm text-neutral-400">{data.owner ? 'Your verified transactions will appear here.' : 'Billing records are available to the account owner.'}</p>}
-  </section>;
+  return <div className="space-y-4">
+    <section className={panel}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">Credit balance</h2><span className="rounded-full bg-blue-300/12 px-3 py-1 text-xs font-semibold text-blue-100">{data.wallet.premium ? 'Premium' : 'Free plan'}</span></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Total available', count: data.wallet.monthly + data.wallet.purchased, detail: 'Ready to use', Icon: Coins },
+          { label: 'Monthly credits', count: data.wallet.monthly, detail: `Refreshes ${date(data.wallet.ends)}`, Icon: Sparkles },
+          { label: 'Purchased credits', count: data.wallet.purchased, detail: 'Carry forward', Icon: Wallet },
+        ].map(({ label, count, detail, Icon }) => <div key={label} className="rounded-xl border border-[var(--hub-border)] bg-[#0b1220] p-4">
+          <Icon size={18} className="text-blue-200" aria-hidden="true" /><p className="mt-2 text-2xl font-bold tabular-nums">{count}</p><p className="mt-1 text-sm font-semibold">{label}</p><p className="mt-1 text-xs text-slate-400">{detail}</p>
+        </div>)}
+      </div>
+      <p className="mt-4 text-sm text-slate-400">Monthly credits are used first. Free accounts receive {billing.freeCredits} credits per month.</p>
+    </section>
+    {data.owner && <section className={panel}><h2 className="text-xl font-bold">Add credits or change plan</h2>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button className={secondary} disabled={busy} onClick={() => start('topup')}>Add {billing.topup.credits} credits · {money(billing.topup.amountCents)}</button>
+        <button className={primary} disabled={busy || data.wallet.premium} onClick={() => start('premium')}>Premium · {money(billing.premium.amountCents)}/month · {billing.premium.credits} credits</button>
+      </div>
+      {data.wallet.premium && <p className="mt-3 text-sm text-slate-400">Premium renews monthly. Contact support for help managing the PayFast subscription.</p>}
+      {sandbox && <div className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/8 p-4">
+        <button className={secondary} disabled={busy} onClick={simulate}>Simulate {billing.topup.credits}-credit top-up</button>
+        <p className="mt-2 text-sm text-slate-300">Adds test credits and records a simulated receipt.</p>
+      </div>}
+      {error && <div className="mt-3"><ErrorNotice message={error} /></div>}
+      {notice && <p role="status" className="mt-3 text-sm text-emerald-300">{notice}</p>}
+    </section>}
+    <section className={panel}><h2 className="text-xl font-bold">Confirmed payments</h2>
+      {data.payments.length ? <ul className="mt-2 divide-y divide-[var(--hub-border)]">{data.payments.map(payment => <li key={payment.external_id} className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm">
+        <div className="min-w-0"><p className="font-semibold">{payment.label}</p><p className="mt-1 break-all text-xs text-slate-400">{date(payment.created_at)} · Ref {payment.external_id}</p></div><span className="font-semibold tabular-nums">{money(payment.cents)}</span>
+      </li>)}</ul> : <p className="mt-2 text-sm text-slate-400">{data.owner ? 'Your verified transactions will appear here.' : 'Billing records are available to the account owner.'}</p>}
+    </section>
+  </div>;
 }
 
 export function Team({ data, mutate, email }: { data: Snapshot; mutate: Mutate; email: string }) {
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
-  return <section className={panel}><h2 className="text-xl font-bold">Team & Settings</h2>
+  return <section className={panel}><h2 className="text-xl font-bold">Workspace access</h2>
     <p className="mt-2 text-sm text-neutral-400">Signed in as {email} · {data.owner ? 'Account owner' : 'Workspace member'}</p>
     {data.owner && <div className="mt-5 space-y-4">
       <DataForm label="Create invitation link" action={async values => {

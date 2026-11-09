@@ -1,0 +1,69 @@
+.growth-hub {
+  --hub-bg: #0a0e18;
+  --hub-sidebar: #0d1320;
+  --hub-surface: #101827;
+  --hub-border: #253149;
+  --hub-accent: #83b7ff;
+  color-scheme: dark;
+  background: var(--hub-bg);
+}
+
+.growth-hub .hub-panel {
+  background: var(--hub-surface);
+  border-color: var(--hub-border);
+}
+
+.growth-hub .hub-input {
+  background: #0b1220;
+  border-color: var(--hub-border);
+}
+
+.growth-hub .hub-input::placeholder {
+  color: #8999b3;
+}
+
+.growth-hub .hub-primary {
+  background: #a1c8ff;
+  color: #101c34;
+  transition: background-color .15s ease;
+}
+
+.growth-hub .hub-primary:hover:not(:disabled) {
+  background: #c1dcff;
+}
+
+.growth-hub .hub-secondary {
+  background: #ffffff06;
+  border-color: var(--hub-border);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.growth-hub .hub-secondary:hover:not(:disabled) {
+  background: #ffffff10;
+  border-color: #5777a5;
+}
+
+.growth-hub :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--hub-accent);
+  outline-offset: 3px;
+}
+
+.growth-hub button:disabled {
+  cursor: not-allowed;
+}
+
+.hub-hero {
+  background:
+    radial-gradient(ellipse at 90% 18%, #28589d88, transparent 55%),
+    linear-gradient(120deg, #15223e 0%, #14223b 55%, #10273e 100%);
+}
+
+.hub-orbits {
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .growth-hub :is(button, a) {
+    transition: none;
+  }
+}
