@@ -33,7 +33,7 @@ Add the following values in [Vercel project environment settings](https://vercel
 | `PAYFAST_MODE` | `sandbox` for test credentials or `live` for live credentials. |
 | `ADMIN_EMAIL` | The verified email of the account authorised to operate the admin dashboard. |
 
-The Vercel server reads the UnoRouter and PayFast credentials. Add each as a separate Production Secret in Vercel. Supabase Auth manages its SMTP settings separately. UnoRouter can require model provider consent in your account and applies free-tier limits. The app releases reserved credits when the provider declines, limits, or fails a generation.
+The Vercel server reads the UnoRouter and PayFast credentials. Add each as a separate Production Secret in Vercel. Supabase Auth manages its SMTP settings separately. UnoRouter can require model provider consent in your account and applies free-tier limits. The default text route tries Gemini 3.6 Flash and can fall back to Gemini 3.5 Flash-Lite, both on UnoRouter's free tier. The app releases reserved credits when the provider declines, limits, or fails a generation.
 
 Use `/api/payfast-itn` on the app's public domain as the payment notification endpoint. Checkout signs parameters on the server. A browser return only shows a pending notice. An authenticated PayFast notification with a matching transaction amount settles payment in Supabase. The same external payment ID cannot credit a wallet twice.
 
