@@ -53,6 +53,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
   const [job, setJob] = useState('');
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [sandboxPayments, setSandboxPayments] = useState(false);
   const [error, setError] = useState('');
   const [invite, setInvite] = useState(params.get('invite') ?? '');
 
@@ -70,6 +71,15 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
       setSelected(result.workspaces[0]?.id ?? '');
     }).catch(error => { if (current) setError(messageOf(error)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/health', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(health => { if (!controller.signal.aborted) setSandboxPayments(health?.paymentMode === 'sandbox'); })
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const refresh = useCallback(async () => {
@@ -137,6 +147,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
       </div>
     </header>
     <ErrorNotice message={error} />
+    {sandboxPayments && <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"><strong>PayFast Sandbox.</strong> Checkouts use simulated payments for testing.</p>}
     {payment && <p role="status" className="mb-4 rounded-xl bg-blue-500/10 p-3 text-sm text-blue-100">{payment === 'cancelled' ? 'You returned from a cancelled checkout. Check Orders or Billing for the latest status.' : 'You returned from PayFast. Your purchase will appear after PayFast confirms it.'}</p>}
     {invite && <div className={`${panel} mb-4`}>
       <DataForm label="Accept workspace invitation" action={acceptInvite}><p className="text-sm text-neutral-300">Accept the invitation sent to {email}.</p></DataForm>

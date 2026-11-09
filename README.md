@@ -30,12 +30,13 @@ Add the following values in [Vercel project environment settings](https://vercel
 | `UNOROUTER_API_KEY` | Your UnoRouter API key. Save as a server-side Production Secret. |
 | `UNOROUTER_TEXT_MODEL`, `UNOROUTER_RESEARCH_MODEL`, `UNOROUTER_IMAGE_MODEL` | Optional model overrides. Defaults are in `.env.example`. IDs must end in `:free`. |
 | `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE` | [PayFast merchant dashboard](https://www.payfast.co.za/). Set the matching passphrase in PayFast. |
-| `PAYFAST_MODE` | `sandbox` for test credentials or `live` for live credentials. |
+| `PAYFAST_SANDBOX_MERCHANT_ID`, `PAYFAST_SANDBOX_MERCHANT_KEY`, `PAYFAST_SANDBOX_PASSPHRASE` | [PayFast Sandbox credentials](https://support.payfast.help/portal/en/kb/articles/how-do-i-make-test-payments-in-sandbox-mode-20-9-2022). |
+| `PAYFAST_MODE` | Select `sandbox` or `live`, then redeploy to use that environment's credentials. |
 | `ADMIN_EMAIL` | The verified email of the account authorised to operate the admin dashboard. |
 
 The Vercel server reads the UnoRouter and PayFast credentials. Add each as a separate Production Secret in Vercel. Supabase Auth manages its SMTP settings separately. UnoRouter can require model provider consent in your account and applies free-tier limits. The default text route tries Gemini 3.6 Flash and can fall back to Gemini 3.5 Flash-Lite, both on UnoRouter's free tier. The app releases reserved credits when the provider declines, limits, or fails a generation.
 
-Use `/api/payfast-itn` on the app's public domain as the payment notification endpoint. Checkout signs parameters on the server. A browser return only shows a pending notice. An authenticated PayFast notification with a matching transaction amount settles payment in Supabase. The same external payment ID cannot credit a wallet twice.
+Use `/api/payfast-itn` on the app's public domain as the payment notification endpoint. Checkout signs parameters on the server. A browser return only shows a pending notice. An authenticated PayFast notification with a matching transaction amount settles payment in Supabase. The same external payment ID cannot credit a wallet twice in the same mode. Sandbox receipts are labelled and can only be confirmed by sandbox notifications. Use a separate test account so its test credits stay with that account when switching back to live.
 
 The initial prices are draft commercial settings. Free accounts receive 12 monthly credits. The 40-credit top-up is R99 and Premium is R299 monthly for 120 credits. Existing one-off managed-service prices come from the V1 catalogue. Provider usage and recurring transactions should be verified before opening checkout to customers.
 

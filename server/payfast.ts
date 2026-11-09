@@ -8,7 +8,13 @@ function settings() {
   const mode = env('PAYFAST_MODE');
   if (mode !== 'sandbox' && mode !== 'live') throw new HttpError(503, 'PayFast mode is invalid.');
   const host = mode === 'sandbox' ? 'sandbox.payfast.co.za' : 'www.payfast.co.za';
-  return { host, mode, id: env('PAYFAST_MERCHANT_ID'), key: env('PAYFAST_MERCHANT_KEY'), passphrase: env('PAYFAST_PASSPHRASE') };
+  const prefix = mode === 'sandbox' ? 'PAYFAST_SANDBOX_' : 'PAYFAST_';
+  return { host, mode, id: env(prefix + 'MERCHANT_ID'), key: env(prefix + 'MERCHANT_KEY'), passphrase: env(prefix + 'PASSPHRASE') };
+}
+
+export function paymentHealth() {
+  try { return { payments: true, paymentMode: settings().mode }; }
+  catch { return { payments: false, paymentMode: null }; }
 }
 
 function encode(value: string) {
@@ -33,6 +39,7 @@ export async function checkout(body: Record<string, unknown>, identity: Identity
   const product = kind === 'service'
     ? { amountCents: Math.round(service.priceZAR * 100), name: service.title, credits: 0 }
     : billing[kind];
+  const label = config.mode === 'sandbox' ? '[Sandbox] ' + product.name : product.name;
   const brief = kind === 'service' ? {
     contact: field(body.contact, 'contact name', 100),
     email: identity.user.email,
@@ -44,7 +51,7 @@ export async function checkout(body: Record<string, unknown>, identity: Identity
   const assets = selected.map(asset => field(asset, 'workspace file', 350));
   const job = body.job ? uuid(body.job, 'result') : '';
   const { id } = await rpc('checkout', {
-    workspace, kind, label: product.name, cents: product.amountCents, credits: product.credits,
+    workspace, kind, mode: config.mode, label, cents: product.amountCents, credits: product.credits,
     service_id: service?.id, brief, job, assets,
   }, identity.user.id);
 
@@ -56,7 +63,7 @@ export async function checkout(body: Record<string, unknown>, identity: Identity
     email_address: identity.user.email ?? '',
     m_payment_id: id,
     amount: (product.amountCents / 100).toFixed(2),
-    item_name: product.name,
+    item_name: label,
   };
   if (kind === 'premium') {
     fields.subscription_type = '1';
@@ -100,6 +107,7 @@ export async function notification(request: Request) {
   if (!/^\d{1,8}\.\d{2}$/.test(data.amount_gross ?? '')) throw new HttpError(400, 'Invalid PayFast amount.');
   await rpc('payment', {
     id: uuid(data.m_payment_id, 'PayFast reference'),
+    mode: config.mode,
     cents: Math.round(Number(data.amount_gross) * 100),
     external_id: field(data.pf_payment_id, 'PayFast transaction', 100),
     token: data.token ?? '',

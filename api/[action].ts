@@ -2,7 +2,7 @@ import { generate } from '../server/ai.js';
 import { admin, lock, requireAdminEmail, unlock } from '../server/admin.js';
 import { contact, customer } from '../server/customer.js';
 import { HttpError, identity } from '../server/core.js';
-import { checkout, notification } from '../server/payfast.js';
+import { checkout, notification, paymentHealth } from '../server/payfast.js';
 
 function json(data: unknown, status = 200, headers?: Record<string, string>) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
@@ -12,7 +12,7 @@ export async function handle(request: Request) {
   const action = new URL(request.url).pathname.split('/').at(-1);
   if (action === 'health' && request.method === 'GET') {
     return json({ status: 'ok', auth: !!process.env.SUPABASE_URL, ai: !!process.env.UNOROUTER_API_KEY, aiProvider: 'unorouter',
-      payments: ['PAYFAST_MODE','PAYFAST_MERCHANT_ID','PAYFAST_MERCHANT_KEY','PAYFAST_PASSPHRASE'].every(key => !!process.env[key]) });
+      ...paymentHealth() });
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
   try {
