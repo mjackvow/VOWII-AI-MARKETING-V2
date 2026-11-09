@@ -147,7 +147,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
       </div>
     </header>
     <ErrorNotice message={error} />
-    {sandboxPayments && <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"><strong>PayFast Sandbox.</strong> Checkouts use simulated payments for testing.</p>}
+    {sandboxPayments && <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"><strong>PayFast Sandbox.</strong> Use a simulated top-up in Credits &amp; Billing, or open PayFast’s hosted Sandbox checkout.</p>}
     {payment && <p role="status" className="mb-4 rounded-xl bg-blue-500/10 p-3 text-sm text-blue-100">{payment === 'cancelled' ? 'You returned from a cancelled checkout. Check Orders or Billing for the latest status.' : 'You returned from PayFast. Your purchase will appear after PayFast confirms it.'}</p>}
     {invite && <div className={`${panel} mb-4`}>
       <DataForm label="Accept workspace invitation" action={acceptInvite}><p className="text-sm text-neutral-300">Accept the invitation sent to {email}.</p></DataForm>
@@ -171,7 +171,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
         {tab === 'Leads & VOW Agent' && <><div className="mb-4"><button className={secondary} onClick={() => setTab('AI Tools')}>Open VOW Agent and lead tools</button></div><Leads data={data} mutate={mutate} /></>}
         {tab === 'Managed Services' && <Services key={`${service}:${job}`} data={data} selected={VOWII_SERVICES.some(item => item.id === service) ? service : 'web'} job={job} />}
         {tab === 'Orders & Approvals' && <Orders data={data} mutate={mutate} />}
-        {tab === 'Credits & Billing' && <Billing data={data} />}
+        {tab === 'Credits & Billing' && <Billing data={data} sandbox={sandboxPayments} refresh={refresh} />}
         {tab === 'Team & Settings' && <Team data={data} mutate={mutate} email={email} />}
       </div>
     </div>}

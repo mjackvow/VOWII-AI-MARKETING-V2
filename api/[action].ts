@@ -2,7 +2,7 @@ import { generate } from '../server/ai.js';
 import { admin, lock, requireAdminEmail, unlock } from '../server/admin.js';
 import { contact, customer } from '../server/customer.js';
 import { HttpError, identity } from '../server/core.js';
-import { checkout, notification, paymentHealth } from '../server/payfast.js';
+import { checkout, notification, paymentHealth, sandboxTopup } from '../server/payfast.js';
 
 function json(data: unknown, status = 200, headers?: Record<string, string>) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
@@ -37,6 +37,7 @@ export async function handle(request: Request) {
       case 'workspace': return json(await customer(body, actor));
       case 'generate': return json(await generate(body, actor));
       case 'checkout': return json(await checkout(body, actor));
+      case 'sandbox-topup': return json(await sandboxTopup(body, actor));
       case 'admin-check': requireAdminEmail(actor); return json({ ok: true });
       case 'admin-unlock': return json({ ok: true }, 200, { 'Set-Cookie': unlock(body, actor) });
       case 'admin': return json(await admin(request, body, actor));

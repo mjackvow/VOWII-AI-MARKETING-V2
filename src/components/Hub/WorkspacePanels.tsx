@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { VOWII_SERVICES } from '@/data/servicesData';
 import { billing } from '@/data/toolCatalog';
 import { api, submitCheckout, supabase, type Checkout } from '@/lib/supabase';
@@ -147,9 +147,28 @@ export function Orders({ data, mutate }: { data: Snapshot; mutate: Mutate }) {
   </section>;
 }
 
-export function Billing({ data }: { data: Snapshot }) {
+export function Billing({ data, sandbox, refresh }: { data: Snapshot; sandbox: boolean; refresh: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const simulationRequest = useRef<string | null>(null);
+
+  async function simulate() {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    simulationRequest.current ??= crypto.randomUUID();
+    try {
+      await api('sandbox-topup', { workspace: data.workspace.id, request_id: simulationRequest.current });
+      await refresh();
+      simulationRequest.current = null;
+      setNotice('Added ' + billing.topup.credits + ' test credits.');
+    } catch (error) {
+      setError(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function start(kind: 'topup' | 'premium') {
     setError('');
     setBusy(true);
@@ -159,12 +178,17 @@ export function Billing({ data }: { data: Snapshot }) {
   return <section className={panel}><h2 className="text-xl font-bold">Credits & Billing</h2>
     <p className="mt-2 text-sm text-neutral-300">{data.wallet.premium ? 'Premium' : 'Free'} · {data.wallet.monthly} monthly credits, refreshing {date(data.wallet.ends)} · {data.wallet.purchased} purchased credits</p>
     <p className="mt-2 text-sm text-neutral-400">Monthly credits are used first. Purchased credits carry forward. Free accounts receive {billing.freeCredits} credits per month.</p>
+    {data.owner && sandbox && <div className="mt-4">
+      <button className={primary} disabled={busy} onClick={simulate}>Simulate {billing.topup.credits}-credit top-up</button>
+      <p className="mt-2 text-sm text-neutral-400">Adds test credits and records a simulated receipt.</p>
+    </div>}
     {data.owner && <div className="mt-4 flex flex-wrap gap-3">
       <button className={secondary} disabled={busy} onClick={() => start('topup')}>Add {billing.topup.credits} credits · {money(billing.topup.amountCents)}</button>
       <button className={primary} disabled={busy || data.wallet.premium} onClick={() => start('premium')}>Premium · {money(billing.premium.amountCents)}/month · {billing.premium.credits} credits</button>
     </div>}
     {data.wallet.premium && <p className="mt-3 text-sm text-neutral-400">Premium renews monthly. Contact support for help managing the PayFast subscription.</p>}
     <ErrorNotice message={error} />
+    {notice && <p role="status" className="mt-3 text-sm text-emerald-300">{notice}</p>}
     <h3 className="mt-5 font-semibold">Confirmed payments</h3>
     <ul className="mt-2 divide-y divide-white/10">{data.payments.map(payment => <li key={payment.external_id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
       <span>{payment.label} · {date(payment.created_at)}</span><span>{money(payment.cents)} · Ref {payment.external_id}</span>

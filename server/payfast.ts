@@ -75,6 +75,16 @@ export async function checkout(body: Record<string, unknown>, identity: Identity
   return { action: `https://${config.host}/eng/process`, fields };
 }
 
+export async function sandboxTopup(body: Record<string, unknown>, identity: Identity) {
+  if (process.env.PAYFAST_MODE !== 'sandbox') throw new HttpError(403, 'Simulated top-ups are available in Sandbox mode.');
+  return rpc('sandbox_topup', {
+    workspace: uuid(body.workspace, 'workspace'),
+    request_id: uuid(body.request_id, 'checkout request'),
+    kind: 'topup', mode: 'sandbox', label: '[Sandbox] ' + billing.topup.name + ' (simulated)',
+    cents: billing.topup.amountCents, credits: billing.topup.credits,
+  }, identity.user.id);
+}
+
 async function assertSource(request: Request, config: ReturnType<typeof settings>) {
   const hosts = config.mode === 'sandbox' ? [config.host] : [config.host, 'w1w.payfast.co.za', 'w2w.payfast.co.za'];
   const ip = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim().replace(/^::ffff:/, '');
