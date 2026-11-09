@@ -10,7 +10,7 @@ function localApi(): Plugin {
     configureServer(server) {
       const local = loadEnv(server.config.mode, server.config.root, '');
       for (const [key, value] of Object.entries(local)) {
-        if (/^(SUPABASE_|HUB_SERVER_KEY$|APP_URL$|ADMIN_|GEMINI_|PAYFAST_)/.test(key) && process.env[key] === undefined) {
+        if (/^(SUPABASE_|HUB_SERVER_KEY$|APP_URL$|ADMIN_|UNOROUTER_|PAYFAST_)/.test(key) && process.env[key] === undefined) {
           process.env[key] = value;
         }
       }

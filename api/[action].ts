@@ -11,7 +11,7 @@ function json(data: unknown, status = 200, headers?: Record<string, string>) {
 export async function handle(request: Request) {
   const action = new URL(request.url).pathname.split('/').at(-1);
   if (action === 'health' && request.method === 'GET') {
-    return json({ status: 'ok', auth: !!process.env.SUPABASE_URL, ai: !!process.env.GEMINI_API_KEY,
+    return json({ status: 'ok', auth: !!process.env.SUPABASE_URL, ai: !!process.env.UNOROUTER_API_KEY, aiProvider: 'unorouter',
       payments: ['PAYFAST_MODE','PAYFAST_MERCHANT_ID','PAYFAST_MERCHANT_KEY','PAYFAST_PASSPHRASE'].every(key => !!process.env[key]) });
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });

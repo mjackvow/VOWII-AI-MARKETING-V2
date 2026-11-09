@@ -11,9 +11,13 @@ V2 retains the V1 landing sections and service catalogue and adds the customer h
 
 ## Supabase
 
-Use [Auth URL Configuration](https://supabase.com/dashboard/project/coicprygnioqyttpbger/auth/url-configuration) to set the Site URL to `https://vowii-ai-growth-hub.vercel.app`. Allow `https://vowii-ai-growth-hub.vercel.app/dashboard`, `https://vowii-ai-growth-hub.vercel.app/auth?mode=recovery` and the corresponding localhost URLs for local development. For team invite confirmations, allow the dashboard URL with the invite query string or save the invitation URL and reopen it after confirming email.
+In [Auth URL Configuration](https://supabase.com/dashboard/project/coicprygnioqyttpbger/auth/url-configuration), set the Site URL to `https://vowii-ai-growth-hub.vercel.app`. Add the following production Redirect URLs, one per line.
 
-Configure a verified sender under [Custom SMTP](https://supabase.com/dashboard/project/coicprygnioqyttpbger/auth/smtp). Email confirmation and recovery for public users depend on it. Use the sender address, host, port, username and password issued by the SMTP provider.
+- `https://vowii-ai-growth-hub.vercel.app/dashboard`
+- `https://vowii-ai-growth-hub.vercel.app/dashboard?invite=*`
+- `https://vowii-ai-growth-hub.vercel.app/auth?mode=recovery`
+
+In [Auth → Emails](https://supabase.com/dashboard/project/coicprygnioqyttpbger/auth/templates), open SMTP Settings and enable custom SMTP. Enter the verified sender email and name, host, port, username, and SMTP password from your email provider. Keep email confirmation enabled. Open signup and recovery links in the browser where the request began. The [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) explains why the built-in mailer is limited to project team members.
 
 The provisioned project already has the server key hash. For a new environment, generate a 32-byte random value and store the hex value in the server-only `HUB_SERVER_KEY` environment variable. Store its SHA-256 hex digest as the value of `server_key_hash` in `private.hub_config`. The application uses the Supabase publishable key and a narrowly scoped database RPC. The private asset bucket checks workspace membership against the user's verified session.
 
@@ -23,11 +27,13 @@ Add the following values in [Vercel project environment settings](https://vercel
 
 | Variable | Source |
 | --- | --- |
-| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey). Use a project with access to text, image generation and Google Search grounding. |
-| `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL` | Optional model overrides for your Gemini project. Defaults are in `.env.example`. |
+| `UNOROUTER_API_KEY` | Your UnoRouter API key. Save as a server-side Production Secret. |
+| `UNOROUTER_TEXT_MODEL`, `UNOROUTER_RESEARCH_MODEL`, `UNOROUTER_IMAGE_MODEL` | Optional model overrides. Defaults are in `.env.example`. IDs must end in `:free`. |
 | `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE` | [PayFast merchant dashboard](https://www.payfast.co.za/). Set the matching passphrase in PayFast. |
 | `PAYFAST_MODE` | `sandbox` for test credentials or `live` for live credentials. |
 | `ADMIN_EMAIL` | The verified email of the account authorised to operate the admin dashboard. |
+
+The Vercel server reads the UnoRouter and PayFast credentials. Add each as a separate Production Secret in Vercel. Supabase Auth manages its SMTP settings separately. UnoRouter can require model provider consent in your account and applies free-tier limits. The app releases reserved credits when the provider declines, limits, or fails a generation.
 
 Use `/api/payfast-itn` on the app's public domain as the payment notification endpoint. Checkout signs parameters on the server. A browser return only shows a pending notice. An authenticated PayFast notification with a matching transaction amount settles payment in Supabase. The same external payment ID cannot credit a wallet twice.
 
