@@ -21,6 +21,12 @@ In [Auth → Emails](https://supabase.com/dashboard/project/coicprygnioqyttpbger
 
 The provisioned project already has the server key hash. For a new environment, generate a 32-byte random value and store the hex value in the server-only `HUB_SERVER_KEY` environment variable. Store its SHA-256 hex digest as the value of `server_key_hash` in `private.hub_config`. The application uses the Supabase publishable key and a narrowly scoped database RPC. The private asset bucket checks workspace membership against the user's verified session.
 
+## Google sign-in
+
+Create a Web application OAuth client in the [Google Auth Platform](https://console.cloud.google.com/auth/clients). Set the authorized JavaScript origin to `https://vowii-ai-growth-hub.vercel.app` and the authorized redirect URI to `https://coicprygnioqyttpbger.supabase.co/auth/v1/callback`.
+
+Enable Google under Authentication → Sign In / Providers in the V2 Supabase project and enter the client ID and client secret there. Growth Hub uses Supabase’s PKCE flow and returns users to `/dashboard`. When Google Auth Platform is in Testing, add the intended accounts as test users.
+
 ## AI and PayFast
 
 Add the following values in [Vercel project environment settings](https://vercel.com/mjackvows-projects/vowii-ai-growth-hub/settings/environment-variables) and redeploy.

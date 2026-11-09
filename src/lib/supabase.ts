@@ -6,6 +6,17 @@ export const supabase = url && key ? createClient(url, key, {
   auth: { flowType: 'pkce', detectSessionInUrl: true },
 }) : null;
 
+export async function isGoogleSignInEnabled() {
+  if (!url || !key) return false;
+  const response = await fetch(new URL('/auth/v1/settings', url), {
+    headers: { apikey: key },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error('Google sign-in could not be checked. Try again.');
+  const settings = await response.json();
+  return settings.external?.google === true;
+}
+
 export async function api<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
   const { data } = await supabase?.auth.getSession() ?? {};
   const response = await fetch(`/api/${action}`, {

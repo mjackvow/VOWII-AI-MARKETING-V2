@@ -51,6 +51,7 @@ export default function App() {
   const handleViewService = (service: ServiceItem) => go('/services/' + service.slug);
   const handleOpenService = (id: string) => handleViewService(VOWII_SERVICES.find(service => service.id === id) || VOWII_SERVICES[0]);
   const handleOrderService = (service: ServiceItem) => go('/dashboard?service=' + encodeURIComponent(service.id));
+  const openGrowthHub = () => handleNavigate('dashboard');
   const handleStartScaling = () => { setCatalogCategory('all'); handleNavigate('services'); };
   const handleSelectCategory = (category: ServiceCategory) => { setCatalogCategory(category); handleNavigate('services'); };
   const pending = <p className="px-6 pt-32 text-neutral-300" role="status">Loading…</p>;
@@ -63,7 +64,7 @@ export default function App() {
       <Navbar
         currentPage={currentPage}
         onNavigate={handleNavigate}
-        onStartScaling={handleStartScaling}
+        onStartScaling={currentPage === 'home' ? openGrowthHub : handleStartScaling}
       />
 
       {/* Main Content Areas */}
@@ -80,7 +81,7 @@ export default function App() {
                   handleNavigate('services');
                 }
               }}
-              onStartScaling={handleStartScaling}
+              onStartScaling={openGrowthHub}
             />
 
             {/* 2. Core Pillars: Generative AI, Predictive AI, 24/7 Automation (PDF Page 1 & 2) */}
