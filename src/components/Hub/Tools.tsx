@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clock3, Coins, Copy, Downlo
 import { tools } from '@/data/toolCatalog';
 import { api, supabase } from '@/lib/supabase';
 import type { Job, Output, Snapshot } from './types';
+import { OutputPreview } from './OutputPreview';
 import { date, ErrorNotice, Field, input, messageOf, panel, primary, secondary } from './ui';
 
 export async function openAsset(path: string) {
@@ -63,7 +64,7 @@ function ResultPanel({ active, busy = false, handoff }: { active: Job | null; bu
     </div>
     {busy && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-blue-200"><LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> Generating your result…</p>}
     {result && active ? <>
-      <pre tabIndex={0} aria-label="Generated output" className="mt-4 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hub-border)] bg-[#0b1220] p-4 text-sm leading-relaxed text-slate-100">{result.text || 'Your image is ready to download.'}</pre>
+      <div className="mt-4"><OutputPreview result={result} /></div>
       {result.sources.length > 0 && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-blue-200">{result.sources.map((source, i) => <li key={i} className="break-words"><a className="underline underline-offset-4" href={source.url} rel="noreferrer" target="_blank">{source.title}</a></li>)}</ul>}
       <div className="mt-4 flex flex-wrap gap-2">
         {result.text && !result.asset && <button className={secondary} onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}</button>}

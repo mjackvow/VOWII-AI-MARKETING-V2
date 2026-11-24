@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight, BriefcaseBusiness, ChevronRight, Coins, FolderOpen, LayoutDashboard, LogOut, Megaphone, Menu, PackageCheck, Palette, Plus, Settings, Users, WandSparkles, X } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, CalendarDays, ChevronRight, Coins, FolderOpen, LayoutDashboard, LogOut, Megaphone, Menu, PackageCheck, Palette, Plus, Settings, Users, WandSparkles, X } from 'lucide-react';
 import { api, supabase } from '@/lib/supabase';
 import { VOWII_SERVICES } from '@/data/servicesData';
 import { VowiiLogo } from '@/components/VowiiLogo';
 import { AuthView, useSession } from './AuthView';
 import { Overview } from './Overview';
+import { WeeklyPlanner } from './WeeklyPlanner';
 import { Assets, Billing, Brand, Campaigns, DataForm, Leads, Orders, Services, Team } from './WorkspacePanels';
 import { ToolsView, type ToolId } from './Tools';
 import type { Job, Snapshot, Workspace } from './types';
@@ -17,6 +18,7 @@ const navGroups = [
     { title: 'AI Tools', Icon: WandSparkles, description: 'Generate content, creative assets and strategies for your business.' },
     { title: 'Brand Kit', Icon: Palette, description: 'Set the business details and brand voice your AI tools use.' },
     { title: 'Campaigns', Icon: Megaphone, description: 'Organise your briefs, deadlines and AI generations by project.' },
+    { title: 'Weekly Planner', Icon: CalendarDays, description: 'Create posts and schedule publishing to connected social accounts.' },
     { title: 'Asset Library', Icon: FolderOpen, description: 'Upload reference files and find the assets your workspace has created.' },
   ] },
   { name: 'Growth operations', items: [
@@ -51,7 +53,9 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selected, setSelected] = useState('');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [tab, setTab] = useState<Tab>(serviceParam ? 'Managed Services' : payment ? 'Credits & Billing' : 'Overview');
+  const [tab, setTab] = useState<Tab>(params.get('view') === 'planner' ? 'Weekly Planner' : serviceParam ? 'Managed Services' : payment ? 'Credits & Billing' : 'Overview');
+  const [plannerEntry, setPlannerEntry] = useState<{ create: boolean; caption?: string }>({ create: false });
+  const [plannerNotice, setPlannerNotice] = useState('');
   const [service, setService] = useState(serviceParam);
   const [job, setJob] = useState('');
   const [studioEntry, setStudioEntry] = useState<ToolId | Job | null>(null);
@@ -69,11 +73,31 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
   }, []);
 
   useEffect(() => {
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const code = fragment.get('social_code');
+    const state = fragment.get('social_state');
+    if (!code && !fragment.has('social_cancelled')) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    const expected = sessionStorage.getItem('vowii-meta-state');
+    sessionStorage.removeItem('vowii-meta-state');
+    if (!code || !state || state !== expected) {
+      setPlannerNotice(code ? 'Start the Meta connection again in this tab.' : 'Meta connection cancelled.');
+      return;
+    }
+    api<{ workspace: string; count: number }>('social-planner', { op: 'oauth_finish', code, state })
+      .then(async result => {
+        await loadWorkspaces(result.workspace);
+        setPlannerNotice(`${result.count} social ${result.count === 1 ? 'account connected' : 'accounts connected'}.`);
+      })
+      .catch(error => setPlannerNotice(messageOf(error)));
+  }, [loadWorkspaces]);
+
+  useEffect(() => {
     let current = true;
     api<{ workspaces: Workspace[] }>('workspace', { op: 'list' }).then(result => {
       if (!current) return;
       setWorkspaces(result.workspaces);
-      setSelected(result.workspaces[0]?.id ?? '');
+      setSelected(current => current || result.workspaces[0]?.id || '');
     }).catch(error => { if (current) setError(messageOf(error)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, []);
@@ -137,11 +161,17 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
   }
 
   function navigate(next: Tab, entry: ToolId | Job | null = null) {
+    if (next === 'Weekly Planner') setPlannerEntry({ create: false });
     setStudioEntry(entry);
     setMobileNav(false);
     setTab(next);
     window.scrollTo({ top: 0 });
     requestAnimationFrame(() => document.getElementById('hub-main')?.focus({ preventScroll: true }));
+  }
+
+  function openPlanner(create = false, caption?: string) {
+    navigate('Weekly Planner');
+    setPlannerEntry({ create, caption });
   }
 
   const data = snapshot?.workspace.id === selected ? snapshot : null;
@@ -173,7 +203,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
         {data && <nav aria-label="Growth Hub" className="grid gap-4">
           {navGroups.map(group => <div key={group.name}>
             <p className="mb-1.5 px-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{group.name}</p>
-            <div className="grid gap-0.5">{group.items.map(({ title, Icon }) => <button key={title} aria-current={tab === title ? 'page' : undefined} onClick={() => navigate(title)} className={`flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm ${tab === title ? 'border-blue-300/20 bg-blue-400/12 font-semibold text-blue-100' : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white'}`}><Icon size={17} className="shrink-0" aria-hidden="true" /> {title}</button>)}</div>
+            <div className="grid gap-0.5">{group.items.map(({ title, Icon }) => <button key={title} aria-current={tab === title ? 'page' : undefined} onClick={() => navigate(title)} className={`flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm ${tab === title ? 'border-blue-300 bg-blue-300 font-semibold text-slate-950' : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white'}`}><Icon size={17} className="shrink-0" aria-hidden="true" /> {title}</button>)}</div>
           </div>)}
         </nav>}
         <div className="mt-auto border-t border-[var(--hub-border)] pt-3">
@@ -185,11 +215,11 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
         </div>
       </aside>
       <main id="hub-main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] space-y-5 px-4 pt-6 pb-12 outline-none sm:px-7 lg:px-8 lg:pt-8">
-        <header>
+        {(!data || tab !== 'Overview') && <header>
           <p className="text-xs font-semibold tracking-wider text-blue-200 uppercase">{workspaceName ?? 'VOWII Growth Hub'}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">{data ? tab : 'Your workspaces'}</h1>
           <p className="mt-2 text-sm text-slate-400">{data ? page.description : 'Choose a workspace or create one for your business.'}</p>
-        </header>
+        </header>}
         <ErrorNotice message={error} />
         {sandboxPayments && (tab === 'Credits & Billing' || tab === 'Managed Services') && <p className="rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-sm text-amber-100"><strong>PayFast Sandbox.</strong> Checkout is in test mode.</p>}
         {payment && <p role="status" className="rounded-xl bg-blue-400/10 p-3 text-sm text-blue-100">{payment === 'cancelled' ? 'You returned from a cancelled checkout. Check Orders or Billing for the latest status.' : 'You returned from PayFast. Your purchase will appear after PayFast confirms it.'}</p>}
@@ -205,10 +235,12 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
         {tab === 'Overview' && <Overview data={data}
           openTools={tool => navigate('AI Tools', tool)} openResult={result => navigate('AI Tools', result)}
           openBrand={() => navigate('Brand Kit')} openBilling={() => navigate('Credits & Billing')}
-          openCampaigns={() => navigate('Campaigns')} openLeads={() => navigate('Leads & VOW Agent')} openOrders={() => navigate('Orders & Approvals')} />}
+          openCampaigns={() => navigate('Campaigns')} openOrders={() => navigate('Orders & Approvals')} openPlanner={openPlanner} />}
         {tab === 'AI Tools' && <ToolsView key={studioKey} data={data} entry={studioEntry} refresh={refresh} continueWithVowii={handoff} openBilling={() => navigate('Credits & Billing')} openAssets={() => navigate('Asset Library')} />}
         {tab === 'Brand Kit' && <Brand data={data} mutate={mutate} />}
         {tab === 'Campaigns' && <Campaigns data={data} mutate={mutate} />}
+        {tab === 'Weekly Planner' && <WeeklyPlanner key={String(plannerEntry.create) + plannerNotice} data={data} actor={actor}
+          create={plannerEntry.create} caption={plannerEntry.caption} notice={plannerNotice} refreshWorkspace={refresh} />}
         {tab === 'Asset Library' && <Assets data={data} mutate={mutate} actor={actor} />}
         {tab === 'Leads & VOW Agent' && <><div className="mb-4"><button className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-blue-200 hover:text-white" onClick={() => navigate('AI Tools', 'agent')}>Open VOW Agent Builder <ArrowUpRight size={16} aria-hidden="true" /></button></div><Leads data={data} mutate={mutate} /></>}
         {tab === 'Managed Services' && <Services key={`${service}:${job}`} data={data} selected={VOWII_SERVICES.some(item => item.id === service) ? service : 'web'} job={job} />}

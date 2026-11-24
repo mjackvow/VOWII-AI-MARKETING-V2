@@ -5,12 +5,7 @@ import { SplineScene } from '@/components/ui/splite';
 import { Spotlight } from '@/components/ui/spotlight';
 import { VowiiLogo } from '@/components/VowiiLogo';
 
-interface HeroSectionProps {
-  onViewServices: () => void;
-  onStartScaling: () => void;
-}
-
-export function HeroSection({ onViewServices, onStartScaling }: HeroSectionProps) {
+export function HeroSection({ onStartScaling }: { onStartScaling: () => void }) {
   return (
     <section className="relative min-h-[92vh] lg:min-h-screen flex items-center justify-center pt-28 pb-16 lg:pt-36 lg:pb-24 overflow-hidden bg-[#050505]">
       {/* 1. Interactive 3D Spline Robot Layer - Positioned directly behind the hero text */}
@@ -81,19 +76,13 @@ export function HeroSection({ onViewServices, onStartScaling }: HeroSectionProps
           className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto mb-8 pointer-events-auto"
         >
           <button
-            onClick={onViewServices}
+            onClick={onStartScaling}
             className="px-8 py-4 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-[0_0_30px_rgba(37,99,235,0.5)] hover:shadow-[0_0_40px_rgba(37,99,235,0.7)] transition-all hover:scale-[1.03] flex items-center justify-center gap-2.5 cursor-pointer backdrop-blur-xs"
           >
-            <span>View AI Services</span>
+            <span>START SCALING NOW</span>
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <button
-            onClick={onStartScaling}
-            className="px-8 py-4 rounded-full bg-black/50 hover:bg-white/[0.1] text-white font-semibold text-sm border border-white/20 transition-all hover:border-white/40 flex items-center justify-center gap-2 cursor-pointer backdrop-blur-md"
-          >
-            <span>Start Scaling Now</span>
-          </button>
         </motion.div>
 
         {/* Trust Guarantees */}

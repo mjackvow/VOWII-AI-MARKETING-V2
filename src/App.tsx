@@ -73,17 +73,7 @@ export default function App() {
         {currentPage === 'home' && (
           <div>
             {/* 1. Hero Section (PDF Page 1) */}
-            <HeroSection
-              onViewServices={() => {
-                const catalogEl = document.getElementById('services-catalog');
-                if (catalogEl) {
-                  catalogEl.scrollIntoView({ behavior: 'smooth' });
-                } else {
-                  handleNavigate('services');
-                }
-              }}
-              onStartScaling={openGrowthHub}
-            />
+            <HeroSection onStartScaling={openGrowthHub} />
 
             {/* 2. Core Pillars: Generative AI, Predictive AI, 24/7 Automation (PDF Page 1 & 2) */}
             <PillarsSection

@@ -1,7 +1,7 @@
 import { generate } from '../server/ai.js';
 import { admin, lock, requireAdminEmail, unlock } from '../server/admin.js';
 import { contact, customer } from '../server/customer.js';
-import { HttpError, identity } from '../server/core.js';
+import { env, HttpError, identity } from '../server/core.js';
 import { checkout, notification, paymentHealth, sandboxTopup } from '../server/payfast.js';
 
 function json(data: unknown, status = 200, headers?: Record<string, string>) {
@@ -35,6 +35,16 @@ export async function handle(request: Request) {
     const actor = await identity(request);
     switch (action) {
       case 'workspace': return json(await customer(body, actor));
+      case 'social-planner': {
+        const response = await fetch(new URL('/functions/v1/social-planner', env('SUPABASE_URL')), {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + actor.token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(80000),
+        }).catch(() => null);
+        const result = await response?.json().catch(() => null);
+        return result && response ? json(result, response.status) : json({ error: 'The Weekly Planner is temporarily unavailable.' }, 503);
+      }
       case 'generate': return json(await generate(body, actor));
       case 'checkout': return json(await checkout(body, actor));
       case 'sandbox-topup': return json(await sandboxTopup(body, actor));

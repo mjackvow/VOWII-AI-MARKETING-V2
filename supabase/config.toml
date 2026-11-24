@@ -1,0 +1,2 @@
+[functions.social-planner]
+verify_jwt = false
