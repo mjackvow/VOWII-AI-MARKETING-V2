@@ -8,7 +8,7 @@ const db = createClient(supabaseUrl, read('SUPABASE_SERVICE_ROLE_KEY'), {
 const appUrl = read('SOCIAL_APP_URL') || 'https://vowii-ai-growth-hub.vercel.app';
 const tokenKey = read('SOCIAL_TOKEN_KEY');
 const encoder = new TextEncoder();
-const encryptionReady = /^[0-9a-f]{64}$/i.test(tokenKey);
+const legacyKeyConfigured = /^[0-9a-f]{64}$/i.test(tokenKey);
 const mediaPrefix = new URL('/functions/v1/social-planner/media/', supabaseUrl).href;
 function callbackFor(provider: 'meta' | 'tiktok' | 'youtube') {
   return new URL('/functions/v1/social-planner/' + (provider === 'meta' ? '' : provider + '/') + 'callback', supabaseUrl).href;
@@ -44,18 +44,44 @@ async function rpc(action: string, data: Record<string, unknown>, actor: string 
   return response.data;
 }
 
-async function aesKey() {
-  const bytes = Uint8Array.from(tokenKey.match(/.{2}/g) ?? [], value => Number.parseInt(value, 16));
+async function aesKey(hex: string) {
+  const bytes = Uint8Array.from(hex.match(/.{2}/g) ?? [], value => Number.parseInt(value, 16));
   return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
+let cachedVaultKey: Promise<CryptoKey> | undefined;
+
+function vaultKey() {
+  cachedVaultKey ??= (async () => {
+    const { data, error } = await db.rpc('vowii_social_encryption_key');
+    if (error || typeof data !== 'string' || !/^[0-9a-f]{64}$/i.test(data)) {
+      throw new PlannerError(503, 'Social account encryption is temporarily unavailable.');
+    }
+    return await aesKey(data);
+  })().catch(error => {
+    cachedVaultKey = undefined;
+    throw error;
+  });
+  return cachedVaultKey;
+}
+async function encryptionReady() {
+  return legacyKeyConfigured || await vaultKey().then(() => true, () => false);
+}
+async function requireEncryption() {
+  if (!await encryptionReady()) throw new PlannerError(503, 'Social account encryption is temporarily unavailable.');
+}
 async function encrypt(value: string) {
+  const legacy = legacyKeyConfigured;
+  const key = legacy ? await aesKey(tokenKey) : await vaultKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(), encoder.encode(value)));
-  return btoa(String.fromCharCode(...iv, ...bytes));
+  const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(value)));
+  return (legacy ? '' : 'v1.') + btoa(String.fromCharCode(...iv, ...bytes));
 }
 async function decrypt(value: string) {
-  const bytes = Uint8Array.from(atob(value), char => char.charCodeAt(0));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await aesKey(), bytes.slice(12)));
+  const isVault = value.startsWith('v1.');
+  if (!isVault && !legacyKeyConfigured) throw new PlannerError(503, 'This connection requires its original encryption key.');
+  const bytes = Uint8Array.from(atob(isVault ? value.slice(3) : value), char => char.charCodeAt(0));
+  const key = isVault ? await vaultKey() : await aesKey(tokenKey);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
 }
 
-export { read, db, appUrl, encoder, encryptionReady, mediaPrefix, callbackFor, PlannerError, uuid, text, instant, rpc, encrypt, decrypt };
+export { read, db, appUrl, encoder, encryptionReady, requireEncryption, mediaPrefix, callbackFor, PlannerError, uuid, text, instant, rpc, encrypt, decrypt };

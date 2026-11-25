@@ -67,7 +67,7 @@ Workspace members can create drafts, attach a workspace image, and schedule one 
 
 ### Enable Meta publishing
 
-1. Open the [V2 Supabase Edge Function secrets](https://supabase.com/dashboard/project/coicprygnioqyttpbger/functions/secrets). Set **META_APP_SECRET** to the app secret for Meta app **4269870973310226**. The ID is the default, and **META_APP_ID** can override it. Set **SOCIAL_TOKEN_KEY** to a fresh 32-byte cryptographic random key encoded as 64 hex characters. Generate this locally with `openssl rand -hex 32` where OpenSSL is available. Keep the key stable. Replacing it requires reconnecting existing accounts. **SOCIAL_APP_URL** defaults to `https://vowii-ai-growth-hub.vercel.app`.
+1. Open the [V2 Supabase Edge Function secrets](https://supabase.com/dashboard/project/coicprygnioqyttpbger/functions/secrets). Set **META_APP_SECRET** to the app secret for Meta app **4269870973310226**. The ID is the default, and **META_APP_ID** can override it. The planner generates a stable key in Supabase Vault. Keep an existing **SOCIAL_TOKEN_KEY** in Edge Function secrets when accounts already depend on it. **SOCIAL_APP_URL** defaults to `https://vowii-ai-growth-hub.vercel.app`.
 2. In Meta's Facebook Login for Business settings, register `https://coicprygnioqyttpbger.supabase.co/functions/v1/social-planner/callback` as an exact valid OAuth redirect URI. For a Facebook Login for Business configuration, use the User access token type and set **META_LOGIN_CONFIG_ID** to the configuration ID in Supabase Edge Function secrets.
 3. Add the permissions `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, and `instagram_content_publish` to the Meta login configuration. Meta can require additional permissions for Pages assigned through Business Manager. Use an app-role test user with the proper Page permissions first. Complete Meta's applicable business verification, App Review and Advanced Access steps before onboarding outside customers. Configure the app's privacy and data-deletion settings in Meta. [Facebook Pages API](https://developers.facebook.com/documentation/pages-api/getting-started) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 4. Deploy the Edge Function with `supabase functions deploy social-planner --project-ref coicprygnioqyttpbger` if setting up from a fresh checkout. Its gateway JWT check is disabled in `supabase/config.toml` for the OAuth redirect. The function verifies the user's Supabase token on planner requests and uses a separate database-generated key for the publishing worker.
@@ -85,7 +85,7 @@ Workspace members can create drafts, attach a workspace image, and schedule one 
 
 ### Enable TikTok and YouTube
 
-Add the video provider credentials to Supabase Edge Function secrets. These use the existing SOCIAL_TOKEN_KEY to encrypt account tokens.
+Add the video provider credentials to Supabase Edge Function secrets. The planner encrypts account tokens with its Supabase Vault key.
 
 | Provider | Supabase secrets | Exact OAuth redirect URI |
 | --- | --- | --- |

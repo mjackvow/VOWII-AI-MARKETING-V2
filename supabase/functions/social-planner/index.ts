@@ -1,4 +1,4 @@
-import { appUrl, callbackFor, db, decrypt, encrypt, encoder, encryptionReady, instant, PlannerError, read, rpc, text, uuid } from './runtime.ts';
+import { appUrl, callbackFor, db, decrypt, encrypt, encoder, encryptionReady, instant, PlannerError, read, requireEncryption, rpc, text, uuid } from './runtime.ts';
 import { connectVideo, creatorInfo, publishVideo, requireVideo, revokeVideo, serveMedia, tiktokMediaReady,
   validateTikTok, validateYouTube, videoAccess, videoAuthUrl, videoOptions, videoReady,
   type VideoPlatform, type VideoTask } from './video-platforms.ts';
@@ -6,7 +6,7 @@ import { connectVideo, creatorInfo, publishVideo, requireVideo, revokeVideo, ser
 const metaId = read('META_APP_ID') || '4269870973310226';
 const metaSecret = read('META_APP_SECRET');
 const version = read('META_GRAPH_VERSION') || 'v27.0';
-const metaReady = !!metaSecret && encryptionReady && /^v\d+\.0$/.test(version);
+const metaConfigured = !!metaSecret && /^v\d+\.0$/.test(version);
 const scopes = ['pages_show_list', 'pages_manage_metadata', 'pages_read_engagement', 'pages_manage_posts', 'instagram_basic', 'instagram_content_publish'];
 const callback = callbackFor('meta');
 
@@ -17,11 +17,12 @@ function providerOf(value: unknown): Provider {
   throw new PlannerError(400, 'Choose a supported publishing platform.');
 }
 function requireMeta() {
-  if (!metaReady) throw new PlannerError(503, 'Meta publishing is awaiting server configuration.');
+  if (!metaConfigured) throw new PlannerError(503, 'Meta publishing is awaiting server configuration.');
 }
-function readiness() {
-  return { meta_ready: metaReady, tiktok_ready: videoReady('tiktok'), youtube_ready: videoReady('youtube'),
-    tiktok_media_ready: tiktokMediaReady() };
+async function readiness() {
+  const encryption = await encryptionReady();
+  return { meta_ready: encryption && metaConfigured, tiktok_ready: encryption && videoReady('tiktok'),
+    youtube_ready: encryption && videoReady('youtube'), tiktok_media_ready: tiktokMediaReady() };
 }
 
 async function graph<T>(path: string, params: Record<string, string>, token?: string, post = false, publishing = false): Promise<T> {
@@ -156,9 +157,11 @@ Deno.serve(async request => {
     if (body.op === 'publish_due' || body.op === 'worker_health') {
       const key = request.headers.get('x-planner-worker');
       if (!key || !/^[a-f\d]{64}$/.test(key) || !await rpc('worker_auth', { key })) return json({ error: 'Unauthorized.' }, 401);
-      if (body.op === 'worker_health') return json(readiness());
-      const platforms = [...(metaReady ? ['facebook','instagram'] : []), ...(videoReady('tiktok') ? ['tiktok'] : []),
-        ...(videoReady('youtube') ? ['youtube'] : [])];
+      const state = await readiness();
+      if (body.op === 'worker_health') return json({ ...state, encryption_ready: await encryptionReady(),
+        meta_credentials: metaConfigured, tiktok_credentials: videoReady('tiktok'), youtube_credentials: videoReady('youtube') });
+      const platforms = [...(state.meta_ready ? ['facebook','instagram'] : []), ...(state.tiktok_ready ? ['tiktok'] : []),
+        ...(state.youtube_ready ? ['youtube'] : [])];
       const tasks: Task[] = await rpc('claim', { platforms });
       await Promise.all(tasks.map(async task => {
         const result = task.platform === 'tiktok' || task.platform === 'youtube'
@@ -182,11 +185,12 @@ Deno.serve(async request => {
     switch (body.op) {
       case 'list': {
         const data = await rpc('list', { workspace, from: instant(body.from), until: instant(body.until) }, user.id);
-        return json({ ...data, ...readiness() });
+        return json({ ...data, ...await readiness() });
       }
       case 'oauth_begin': {
         const provider = providerOf(body.provider);
         if (provider === 'meta') requireMeta(); else requireVideo(provider);
+        await requireEncryption();
         const state = await rpc('oauth_begin', { workspace, provider }, user.id);
         if (provider !== 'meta') return json({ url: videoAuthUrl(provider, state) });
         const auth = new URL('https://www.facebook.com/' + version + '/dialog/oauth');
@@ -208,6 +212,7 @@ Deno.serve(async request => {
         const video_path = body.video_path ? text(body.video_path, 512) : null;
         const options = videoOptions(body.options);
         if (scheduled && accountId) {
+          await requireEncryption();
           const account = await rpc('credentials', { workspace, account: accountId }, user.id);
           if (account.platform === 'tiktok' || account.platform === 'youtube') {
             requireVideo(account.platform, true);

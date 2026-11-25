@@ -1,4 +1,4 @@
-import { callbackFor, db, decrypt, encrypt, encryptionReady, mediaPrefix, PlannerError, read, rpc } from './runtime.ts';
+import { callbackFor, db, decrypt, encrypt, mediaPrefix, PlannerError, read, rpc } from './runtime.ts';
 
 export type VideoPlatform = 'tiktok' | 'youtube';
 const youtubeUpload = 'https://www.googleapis.com/auth/youtube.upload';
@@ -29,7 +29,7 @@ function client(platform: VideoPlatform) {
 }
 export function videoReady(platform: VideoPlatform) {
   const credentials = client(platform);
-  return encryptionReady && !!credentials.id && !!credentials.secret;
+  return !!credentials.id && !!credentials.secret;
 }
 export function tiktokMediaReady() { return read('TIK_TOK_MEDIA_VERIFIED') === 'true'; }
 export function requireVideo(platform: VideoPlatform, scheduling = false) {
@@ -213,8 +213,8 @@ export async function serveMedia(request: Request, url: URL) {
   if (verificationName && /^[a-zA-Z0-9._-]{1,200}$/.test(verificationName) && relative === verificationName && read('TIK_TOK_VERIFICATION_CONTENT')) {
     return new Response(request.method === 'HEAD' ? null : read('TIK_TOK_VERIFICATION_CONTENT'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' } });
   }
-  const match = relative.match(/^([A-Za-z0-9_-]{20,1800})\/video\.(?:mp4|mov)$/);
-  if (!match || !encryptionReady) return new Response(null, { status: 404 });
+  const match = relative.match(/^((?:v1\.)?[A-Za-z0-9_-]{20,1800})\/video\.(?:mp4|mov)$/);
+  if (!match) return new Response(null, { status: 404 });
   let path: string;
   try {
     const bytes = match[1].replace(/-/g, '+').replace(/_/g, '/');
