@@ -236,7 +236,7 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
           openTools={tool => navigate('AI Tools', tool)} openResult={result => navigate('AI Tools', result)}
           openBrand={() => navigate('Brand Kit')} openBilling={() => navigate('Credits & Billing')}
           openCampaigns={() => navigate('Campaigns')} openOrders={() => navigate('Orders & Approvals')} openPlanner={openPlanner} />}
-        {tab === 'AI Tools' && <ToolsView key={studioKey} data={data} entry={studioEntry} refresh={refresh} continueWithVowii={handoff} openBilling={() => navigate('Credits & Billing')} openAssets={() => navigate('Asset Library')} />}
+        {tab === 'AI Tools' && <ToolsView key={studioKey} data={data} entry={studioEntry} refresh={refresh} continueWithVowii={handoff} planPost={caption => openPlanner(true, caption)} openBilling={() => navigate('Credits & Billing')} openAssets={() => navigate('Asset Library')} />}
         {tab === 'Brand Kit' && <Brand data={data} mutate={mutate} />}
         {tab === 'Campaigns' && <Campaigns data={data} mutate={mutate} />}
         {tab === 'Weekly Planner' && <WeeklyPlanner key={String(plannerEntry.create) + plannerNotice} data={data} actor={actor}

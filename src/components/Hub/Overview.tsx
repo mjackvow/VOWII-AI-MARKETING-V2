@@ -57,12 +57,12 @@ function ProofDesk({ job, data, back, openBrand, openResult, schedule }: {
       <div className={panel}>
         <h2 className="mb-3 text-lg font-bold">{jobLabel(active)}</h2>
         <div className={compare && alternate ? 'grid gap-3 lg:grid-cols-2' : ''}>
-          <OutputPreview key={active.id} result={active.result!} />
+          <OutputPreview key={active.id} result={active.result!} onSchedule={active.tool === 'social' ? schedule : undefined} />
           {compare && alternate && <div><p className="mb-2 text-xs text-blue-200">Compare with {date(alternate.created_at)}</p>
             <OutputPreview key={alternate.id} result={alternate.result!} /></div>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {active.tool === 'social' && <button className={primary} onClick={() => schedule(active.result!.text)}><CalendarDays size={16} /> Plan this post</button>}
+          {active.tool === 'social' && !active.result?.deliverable?.sections.some(section => section.type === 'copy') && <button className={primary} onClick={() => schedule(active.result!.text)}><CalendarDays size={16} /> Plan this post</button>}
           <button className={secondary} onClick={() => openResult(active)}>Open in AI tools <ArrowUpRight size={15} /></button>
         </div>
       </div>

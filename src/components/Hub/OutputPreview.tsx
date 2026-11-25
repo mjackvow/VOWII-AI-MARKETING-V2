@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Output } from './types';
+import { DeliverablePreview } from './DeliverablePreview';
 
 export function WorkspaceImage({ path, alt, className }: { path: string; alt: string; className: string }) {
   const [image, setImage] = useState<{ path: string; url: string }>();
@@ -43,7 +44,7 @@ function PagePreview({ html, compact }: { html: string; compact: boolean }) {
       element.removeAttribute('href');
       element.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
     });
-    return csp + template.innerHTML;
+    return '<!doctype html><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + csp + template.innerHTML;
   }, [html]);
   return <div className="grid justify-items-center gap-2 overflow-hidden rounded-lg bg-[#0b1220]">
       {!compact && <div className="flex gap-2 p-2 text-sm">{['Desktop', 'Mobile'].map(label => <button key={label}
@@ -55,10 +56,20 @@ function PagePreview({ html, compact }: { html: string; compact: boolean }) {
   </div>;
 }
 
-export function OutputPreview({ result, compact = false }: { result: Output; compact?: boolean }) {
+export function OutputPreview({ result, compact = false, onSchedule }: { result: Output; compact?: boolean; onSchedule?: (caption: string) => void }) {
   if (result.asset) return <WorkspaceImage path={result.asset} alt="Generated campaign creative" className={`w-full rounded-lg ${compact ? 'max-h-72 object-cover' : 'max-h-[36rem] object-contain'}`} />;
   if (result.kind === 'html') return <PagePreview html={result.text} compact={compact} />;
-  return <div tabIndex={0} className={`overflow-auto rounded-lg border border-[var(--hub-border)] bg-[#0b1220] p-5 text-sm leading-relaxed text-slate-200 ${compact ? 'max-h-52' : 'max-h-[32rem]'}`}>
-    <DraftText text={result.text} />
+  const sources = compact ? [] : result.sources.filter(source => source.url.startsWith('https://'));
+  return <div className="space-y-4">
+    {result.deliverable ? <DeliverablePreview deliverable={result.deliverable} compact={compact} onSchedule={onSchedule} />
+      : <article tabIndex={compact ? 0 : undefined} className={`overflow-auto rounded-lg border border-[var(--hub-border)] bg-[#0b1220] p-5 text-sm leading-relaxed text-slate-200 ${compact ? 'max-h-52' : ''}`}>
+        <DraftText text={result.text} />
+      </article>}
+    {sources.length > 0 && <section aria-label="Research sources" className="rounded-lg border border-[var(--hub-border)] p-4">
+      <h3 className="mb-2 text-sm font-semibold text-slate-200">Sources</h3>
+      <ul className="grid gap-1.5 text-sm text-blue-200">{sources.map(source => <li key={source.url} className="break-words">
+        <a className="underline underline-offset-4" href={source.url} rel="noreferrer" target="_blank">{source.title}</a>
+      </li>)}</ul>
+    </section>}
   </div>;
 }

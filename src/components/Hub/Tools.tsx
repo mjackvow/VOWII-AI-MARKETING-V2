@@ -43,7 +43,9 @@ export function ToolCard({ tool, onOpen }: { tool: Tool; onOpen: () => void }) {
   </button>;
 }
 
-function ResultPanel({ active, busy = false, handoff }: { active: Job | null; busy?: boolean; handoff: (job: Job) => void }) {
+function ResultPanel({ active, busy = false, handoff, planPost }: {
+  active: Job | null; busy?: boolean; handoff: (job: Job) => void; planPost: (caption: string) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const result = active?.result;
@@ -59,15 +61,14 @@ function ResultPanel({ active, busy = false, handoff }: { active: Job | null; bu
 
   return <section className={`${panel} min-w-0`} aria-labelledby="studio-output">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 id="studio-output" className="text-lg font-bold">Output</h2>
+      <h2 id="studio-output" className="text-lg font-bold">Deliverable preview</h2>
       {result && <span className="rounded-full bg-teal-400/10 px-2.5 py-1 text-xs font-semibold text-teal-200">{tools.find(tool => tool.id === active.tool)?.name ?? active.tool}</span>}
     </div>
     {busy && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-blue-200"><LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> Generating your result…</p>}
     {result && active ? <>
-      <div className="mt-4"><OutputPreview result={result} /></div>
-      {result.sources.length > 0 && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-blue-200">{result.sources.map((source, i) => <li key={i} className="break-words"><a className="underline underline-offset-4" href={source.url} rel="noreferrer" target="_blank">{source.title}</a></li>)}</ul>}
+      <div className="mt-4"><OutputPreview result={result} onSchedule={active.tool === 'social' ? planPost : undefined} /></div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {result.text && !result.asset && <button className={secondary} onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}</button>}
+        {result.text && !result.asset && <button className={secondary} onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Copied' : result.kind === 'html' ? 'Copy HTML' : 'Copy full deliverable'}</button>}
         <button className={secondary} onClick={() => result.asset ? openAsset(result.asset).catch(error => setError(messageOf(error))) : downloadText(result)}><Download size={15} aria-hidden="true" /> {result.asset ? 'Download image' : 'Download result'}</button>
       </div>
       {error && <div className="mt-4"><ErrorNotice message={error} /></div>}
@@ -86,10 +87,11 @@ type ToolsProps = {
   continueWithVowii: (job: Job) => void;
   openBilling: () => void;
   openAssets: () => void;
+  planPost: (caption: string) => void;
   entry: ToolId | Job | null;
 };
 
-export function ToolsView({ data, refresh, continueWithVowii, openBilling, openAssets, entry }: ToolsProps) {
+export function ToolsView({ data, refresh, continueWithVowii, openBilling, openAssets, planPost, entry }: ToolsProps) {
   const [toolId, setToolId] = useState<ToolId | null>(typeof entry === 'string' ? entry : null);
   const [active, setActive] = useState<Job | null>(typeof entry === 'object' ? entry : null);
   const [view, setView] = useState<'library' | 'history'>(entry && typeof entry === 'object' ? 'history' : 'library');
@@ -173,7 +175,7 @@ export function ToolsView({ data, refresh, continueWithVowii, openBilling, openA
             <button className={primary} disabled={busy || shortOnCredits || needsPhoto}>{busy ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <WandSparkles size={16} aria-hidden="true" />}{busy ? 'Generating…' : `Generate for ${tool.cost} credits`}</button>
           </form>
         </section>
-        <ResultPanel key={shownResult?.id ?? tool.id} active={shownResult} busy={busy} handoff={continueWithVowii} />
+        <ResultPanel key={shownResult?.id ?? tool.id} active={shownResult} busy={busy} handoff={continueWithVowii} planPost={planPost} />
       </div>
     </>}
     {view === 'history' && <div className={shownResult ? 'grid items-start gap-4 xl:grid-cols-2' : ''}>
@@ -183,7 +185,7 @@ export function ToolsView({ data, refresh, continueWithVowii, openBilling, openA
           {job.result && <button className={secondary} aria-pressed={active?.id === job.id} onClick={() => setActive(job)}>View result</button>}
         </li>)}</ul> : <p className="mt-3 text-sm text-slate-400">Your generations will appear here.</p>}
       </section>
-      {shownResult && <ResultPanel key={shownResult.id} active={shownResult} handoff={continueWithVowii} />}
+      {shownResult && <ResultPanel key={shownResult.id} active={shownResult} handoff={continueWithVowii} planPost={planPost} />}
     </div>}
   </div>;
 }
