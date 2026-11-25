@@ -74,17 +74,19 @@ function SignedInHub({ actor, email }: { actor: string; email: string }) {
 
   useEffect(() => {
     const fragment = new URLSearchParams(location.hash.slice(1));
+    const provider = fragment.get('social_provider') ?? 'meta';
     const code = fragment.get('social_code');
     const state = fragment.get('social_state');
     if (!code && !fragment.has('social_cancelled')) return;
     history.replaceState(history.state, '', location.pathname + location.search);
-    const expected = sessionStorage.getItem('vowii-meta-state');
+    const expected = sessionStorage.getItem('vowii-social-state') ?? sessionStorage.getItem('vowii-meta-state');
+    sessionStorage.removeItem('vowii-social-state');
     sessionStorage.removeItem('vowii-meta-state');
     if (!code || !state || state !== expected) {
-      setPlannerNotice(code ? 'Start the Meta connection again in this tab.' : 'Meta connection cancelled.');
+      setPlannerNotice(code ? 'Start the connection again in this tab.' : 'Account connection cancelled.');
       return;
     }
-    api<{ workspace: string; count: number }>('social-planner', { op: 'oauth_finish', code, state })
+    api<{ workspace: string; count: number }>('social-planner', { op: 'oauth_finish', code, state, provider })
       .then(async result => {
         await loadWorkspaces(result.workspace);
         setPlannerNotice(`${result.count} social ${result.count === 1 ? 'account connected' : 'accounts connected'}.`);

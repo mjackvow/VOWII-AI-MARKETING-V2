@@ -1,65 +1,27 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.96.0';
+import { appUrl, callbackFor, db, decrypt, encrypt, encoder, encryptionReady, instant, PlannerError, read, rpc, text, uuid } from './runtime.ts';
+import { connectVideo, creatorInfo, publishVideo, requireVideo, revokeVideo, serveMedia, tiktokMediaReady,
+  validateTikTok, validateYouTube, videoAccess, videoAuthUrl, videoOptions, videoReady,
+  type VideoPlatform, type VideoTask } from './video-platforms.ts';
 
-const read = (name: string) => Deno.env.get(name) ?? '';
-const supabaseUrl = read('SUPABASE_URL');
-const db = createClient(supabaseUrl, read('SUPABASE_SERVICE_ROLE_KEY'), {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
-const appUrl = read('SOCIAL_APP_URL') || 'https://vowii-ai-growth-hub.vercel.app';
-const callback = new URL('/functions/v1/social-planner/callback', supabaseUrl).href;
 const metaId = read('META_APP_ID') || '4269870973310226';
 const metaSecret = read('META_APP_SECRET');
 const version = read('META_GRAPH_VERSION') || 'v27.0';
-const tokenKey = read('SOCIAL_TOKEN_KEY');
-const configured = !!metaSecret && /^[0-9a-f]{64}$/i.test(tokenKey) && /^v\d+\.0$/.test(version);
+const metaReady = !!metaSecret && encryptionReady && /^v\d+\.0$/.test(version);
 const scopes = ['pages_show_list', 'pages_manage_metadata', 'pages_read_engagement', 'pages_manage_posts', 'instagram_basic', 'instagram_content_publish'];
-const encoder = new TextEncoder();
+const callback = callbackFor('meta');
 
-class PlannerError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+type Provider = 'meta' | VideoPlatform;
+function providerOf(value: unknown): Provider {
+  if (value == null || value === 'meta') return 'meta';
+  if (value === 'tiktok' || value === 'youtube') return value;
+  throw new PlannerError(400, 'Choose a supported publishing platform.');
 }
-
-function uuid(value: unknown) {
-  if (typeof value === 'string' && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value)) return value;
-  throw new PlannerError(400, 'Invalid planner reference.');
+function requireMeta() {
+  if (!metaReady) throw new PlannerError(503, 'Meta publishing is awaiting server configuration.');
 }
-function text(value: unknown, max: number, required = false) {
-  if (typeof value !== 'string' || [...value].length > max || (required && !value.trim())) {
-    throw new PlannerError(400, 'Check the post title, caption and attachment.');
-  }
-  return value.trim();
-}
-function instant(value: unknown) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value))) {
-    throw new PlannerError(400, 'Choose a valid date and time.');
-  }
-  return value;
-}
-async function rpc(action: string, data: Record<string, unknown>, actor: string | null = null) {
-  const response = await db.rpc('vowii_social', { p_action: action, p_actor: actor, p_data: data });
-  if (response.error?.code === 'P0001') throw new PlannerError(409, response.error.message);
-  if (response.error) {
-    console.error('Planner database operation failed', action, response.error.code);
-    throw new PlannerError(503, 'The planner database could not complete the request.');
-  }
-  return response.data;
-}
-function requireConfigured() {
-  if (!configured) throw new PlannerError(503, 'Meta publishing is awaiting server configuration.');
-}
-
-async function aesKey() {
-  const bytes = Uint8Array.from(tokenKey.match(/.{2}/g) ?? [], value => Number.parseInt(value, 16));
-  return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-async function encrypt(value: string) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(), encoder.encode(value)));
-  return btoa(String.fromCharCode(...iv, ...bytes));
-}
-async function decrypt(value: string) {
-  const bytes = Uint8Array.from(atob(value), char => char.charCodeAt(0));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await aesKey(), bytes.slice(12)));
+function readiness() {
+  return { meta_ready: metaReady, tiktok_ready: videoReady('tiktok'), youtube_ready: videoReady('youtube'),
+    tiktok_media_ready: tiktokMediaReady() };
 }
 
 async function graph<T>(path: string, params: Record<string, string>, token?: string, post = false, publishing = false): Promise<T> {
@@ -90,9 +52,8 @@ async function graph<T>(path: string, params: Record<string, string>, token?: st
 }
 
 type Page = { id: string; name: string; access_token: string; tasks?: string[]; instagram_business_account?: { id: string; username: string } };
-async function connect(code: string, state: string, actor: string) {
-  requireConfigured();
-  const workspace = await rpc('oauth_consume', { state }, actor);
+async function connectMeta(code: string, workspace: string, actor: string) {
+  requireMeta();
   const first = await graph<{ access_token: string }>('oauth/access_token', {
     client_id: metaId, client_secret: metaSecret, redirect_uri: callback, code,
   });
@@ -127,8 +88,8 @@ async function connect(code: string, state: string, actor: string) {
   return { workspace, count: accounts.length };
 }
 
-type Task = { id: string; caption: string; asset_path: string | null; platform: string; remote_id: string; encrypted_token: string | null };
-async function publish(task: Task) {
+type MetaTask = { id: string; caption: string; asset_path: string | null; platform: 'instagram' | 'facebook'; remote_id: string; encrypted_token: string | null };
+async function publishMeta(task: MetaTask) {
   try {
     if (!task.encrypted_token) throw new PlannerError(422, 'This account has been disconnected.');
     const token = await decrypt(task.encrypted_token).catch(() => {
@@ -164,18 +125,26 @@ async function publish(task: Task) {
   }
 }
 
+type Task = (MetaTask | VideoTask) & { claim_token: string };
+
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
+
 Deno.serve(async request => {
   try {
     const url = new URL(request.url);
+    if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname.includes('/media/')) {
+      return await serveMedia(request, url);
+    }
     if (request.method === 'GET' && url.pathname.endsWith('/callback')) {
+      const suffix = url.pathname.split('/').at(-2);
+      const provider = providerOf(suffix === 'social-planner' ? 'meta' : suffix);
       const target = new URL('/dashboard?view=planner', appUrl);
       const code = url.searchParams.get('code');
       const state = url.searchParams.get('state');
       target.hash = new URLSearchParams(code && state && !url.searchParams.has('error')
-        ? { social_code: code, social_state: state } : { social_cancelled: '1' }).toString();
+        ? { social_code: code, social_state: state, social_provider: provider } : { social_cancelled: '1' }).toString();
       return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
     }
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -184,45 +153,82 @@ Deno.serve(async request => {
     let body;
     try { body = JSON.parse(payload); } catch { return json({ error: 'Invalid planner request.' }, 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid planner request.' }, 400);
-    if (body.op === 'publish_due') {
+    if (body.op === 'publish_due' || body.op === 'worker_health') {
       const key = request.headers.get('x-planner-worker');
       if (!key || !/^[a-f\d]{64}$/.test(key) || !await rpc('worker_auth', { key })) return json({ error: 'Unauthorized.' }, 401);
-      requireConfigured();
-      const tasks: Task[] = await rpc('claim', {});
-      await Promise.all(tasks.map(async task => rpc('settle', await publish(task))));
+      if (body.op === 'worker_health') return json(readiness());
+      const platforms = [...(metaReady ? ['facebook','instagram'] : []), ...(videoReady('tiktok') ? ['tiktok'] : []),
+        ...(videoReady('youtube') ? ['youtube'] : [])];
+      const tasks: Task[] = await rpc('claim', { platforms });
+      await Promise.all(tasks.map(async task => {
+        const result = task.platform === 'tiktok' || task.platform === 'youtube'
+          ? await publishVideo(task as VideoTask) : await publishMeta(task as MetaTask);
+        await rpc('settle', { ...result, id: task.id, claim_token: task.claim_token });
+      }));
       return json({ processed: tasks.length });
     }
     const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!token) return json({ error: 'Sign in to continue.' }, 401);
     const { data: { user }, error } = await db.auth.getUser(token);
     if (error || !user?.email_confirmed_at) return json({ error: 'Sign in with a verified email.' }, 401);
-    if (body.op === 'oauth_finish') return json(await connect(text(body.code, 4096, true), uuid(body.state), user.id));
+    if (body.op === 'oauth_finish') {
+      const provider = providerOf(body.provider);
+      const code = text(body.code, 4096, true);
+      const workspace = await rpc('oauth_consume', { state: uuid(body.state), provider }, user.id);
+      return json(provider === 'meta' ? await connectMeta(code, workspace, user.id) : await connectVideo(provider, workspace, code, user.id));
+    }
 
     const workspace = uuid(body.workspace);
     switch (body.op) {
       case 'list': {
         const data = await rpc('list', { workspace, from: instant(body.from), until: instant(body.until) }, user.id);
-        return json({ ...data, meta_ready: configured });
+        return json({ ...data, ...readiness() });
       }
       case 'oauth_begin': {
-        requireConfigured();
-        const state = await rpc('oauth_begin', { workspace }, user.id);
+        const provider = providerOf(body.provider);
+        if (provider === 'meta') requireMeta(); else requireVideo(provider);
+        const state = await rpc('oauth_begin', { workspace, provider }, user.id);
+        if (provider !== 'meta') return json({ url: videoAuthUrl(provider, state) });
         const auth = new URL('https://www.facebook.com/' + version + '/dialog/oauth');
         auth.search = new URLSearchParams({ client_id: metaId, redirect_uri: callback, response_type: 'code', state,
           auth_type: 'rerequest', ...(read('META_LOGIN_CONFIG_ID') ? { config_id: read('META_LOGIN_CONFIG_ID'), override_default_response_type: 'true' } : { scope: scopes.join(',') }),
         }).toString();
         return json({ url: auth.href });
       }
+      case 'creator_info': {
+        const account = await rpc('credentials', { workspace, account: uuid(body.account) }, user.id);
+        if (account.platform !== 'tiktok') throw new PlannerError(400, 'Choose a TikTok account.');
+        return json(await creatorInfo(await videoAccess(account)));
+      }
       case 'save': {
-        if (body.scheduled_at) requireConfigured();
         const scheduled = body.scheduled_at ? instant(body.scheduled_at) : null;
-        return json(await rpc('save', { workspace, id: uuid(body.id), title: text(body.title, 140, true),
-          caption: text(body.caption, 2200), account: body.account ? uuid(body.account) : null,
+        const accountId = body.account ? uuid(body.account) : null;
+        const title = text(body.title, 140, true);
+        const caption = text(body.caption, 2200);
+        const video_path = body.video_path ? text(body.video_path, 512) : null;
+        const options = videoOptions(body.options);
+        if (scheduled && accountId) {
+          const account = await rpc('credentials', { workspace, account: accountId }, user.id);
+          if (account.platform === 'tiktok' || account.platform === 'youtube') {
+            requireVideo(account.platform, true);
+            if (!video_path) throw new PlannerError(400, 'Attach the video before scheduling.');
+            if (account.platform === 'tiktok') {
+              if (caption.length > 2200) throw new PlannerError(400, 'Shorten the TikTok caption.');
+              validateTikTok(options, await creatorInfo(await videoAccess(account)));
+            } else validateYouTube(options, title, caption);
+          } else requireMeta();
+        }
+        return json(await rpc('save', { workspace, id: uuid(body.id), title, caption, account: accountId,
           scheduled_at: scheduled, asset_path: body.asset_path ? text(body.asset_path, 512) : null,
+          video_path, options: video_path ? options : {},
           updated_at: body.updated_at ? instant(body.updated_at) : null,
         }, user.id));
       }
-      case 'disconnect': return json(await rpc('disconnect', { workspace, account: uuid(body.account) }, user.id));
+      case 'disconnect': {
+        const result = await rpc('disconnect', { workspace, account: uuid(body.account), revoke: true }, user.id);
+        if (result?.encrypted_token) await revokeVideo(result.platform, result.encrypted_token).catch(() => {});
+        return json({ ok: true });
+      }
       case 'delete':
       case 'unschedule': return json(await rpc(body.op, { workspace, id: uuid(body.id), updated_at: instant(body.updated_at) }, user.id));
       default: return json({ error: 'Unknown planner operation.' }, 400);

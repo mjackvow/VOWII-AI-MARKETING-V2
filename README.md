@@ -52,7 +52,7 @@ Create and verify the account assigned to `ADMIN_EMAIL` through Growth Hub. Sign
 
 ## Feature boundaries
 
-Short Video Studio provides a script, storyboard and shot list. VOW Agent Builder produces an agent configuration and handoff plan. The Weekly Planner handles scheduled Meta publishing. Agent deployment is handled outside the self-service tools. The article dates are the assigned dates for the 2026 editorial archive.
+Short Video Studio provides a script, storyboard and shot list. VOW Agent Builder produces an agent configuration and handoff plan. The Weekly Planner handles scheduled Facebook, Instagram, TikTok and YouTube publishing. Agent deployment is handled outside the self-service tools. The article dates are the assigned dates for the 2026 editorial archive.
 
 ## Release verification
 
@@ -83,11 +83,23 @@ Workspace members can create drafts, attach a workspace image, and schedule one 
 
 6. In an owner workspace, open **Weekly Planner → Connect Meta**. Select the Page and connected Instagram professional account. Schedule test content on accounts you control and confirm the calendar status and the destination post.
 
-### Connecting more platforms
+### Enable TikTok and YouTube
+
+Add the video provider credentials to Supabase Edge Function secrets. These use the existing SOCIAL_TOKEN_KEY to encrypt account tokens.
+
+| Provider | Supabase secrets | Exact OAuth redirect URI |
+| --- | --- | --- |
+| TikTok | TIK_TOK_APP_KEY and TIK_TOK_APP_SECRET | https://coicprygnioqyttpbger.supabase.co/functions/v1/social-planner/tiktok/callback |
+| YouTube | GOOGLE_APP_ID and GOOGLE_APP_SECRET | https://coicprygnioqyttpbger.supabase.co/functions/v1/social-planner/youtube/callback |
+
+- **TikTok.** Add Web Login Kit and Content Posting API with Direct Post. Request the video.publish scope. Add the exact callback URI to Login Kit and add **https://coicprygnioqyttpbger.supabase.co/functions/v1/social-planner/media/** as a URL prefix in TikTok URL properties. If TikTok provides a verification file, set TIK_TOK_VERIFICATION_FILENAME to its exact basename and TIK_TOK_VERIFICATION_CONTENT to its exact contents. The Edge Function serves the file under that prefix. Complete verification in TikTok, then set TIK_TOK_MEDIA_VERIFIED=true. Before audit approval, use a private test account and Only me visibility. [Direct Post setup](https://developers.tiktok.com/docs/en/content-posting-api-get-started) · [Media transfer](https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide)
+- **YouTube.** Enable YouTube Data API v3 in Google Cloud. In the Web application OAuth client, register the callback above and configure the OAuth consent screen and test users as applicable. Grant the app youtube.upload and youtube.readonly. Allow offline access during authorisation so scheduled uploads can run after the user closes the app. Complete any Google verification and YouTube API audit requirements that apply to your project. [Google OAuth web server flow](https://developers.google.com/identity/protocols/oauth2/web-server) · [YouTube uploads](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert)
+
+Use **Weekly Planner → Connect TikTok** or **Connect YouTube** from a workspace owner account. The composer accepts one private MP4 or MOV up to 40 MB per scheduled post. It shows creator-specific settings and collects publishing consent for TikTok. YouTube posts require visibility and a made-for-kids choice. VOWII starts the transfer when the post is due and polls the destination for its processing result. Test each provider with an authorised account and private visibility before opening public publishing.
+
+### Other platform connections
 
 | Platform | Registration and publishing path |
 | --- | --- |
-| Instagram | The current Meta connector uses a professional account linked to a Facebook Page. A separate Instagram Login integration can use `instagram_business_basic` and `instagram_business_content_publishing` without the Page link. [Instagram Platform changelog](https://developers.facebook.com/docs/instagram/platform/instagram-api/changelog/) |
-| TikTok | Register a TikTok developer app. Enable Login Kit and Content Posting API Direct Post with `video.publish`. The composer must show the creator's allowed privacy settings and collect explicit posting consent. Complete the audit before public Direct Post. Provide verified domain ownership for media pulled by URL, or use file upload. [Direct Post setup](https://developers.tiktok.com/docs/en/content-posting-api-get-started) · [Content sharing guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines) |
-| YouTube and Shorts | Enable YouTube Data API v3 in Google Cloud. Create a separate OAuth web client for channel publishing and request offline access to `youtube.upload`. Use resumable `videos.insert` uploads, with the upload set to private and `status.publishAt` in the future for native scheduling. Check upload restrictions and complete the applicable OAuth verification and YouTube API audit. [Videos: insert](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert) · [Video scheduling fields](https://developers.google.com/youtube/data/reference/rest/v3/videos) |
-| LinkedIn | Register a LinkedIn developer app. Use `w_member_social` for member posts or obtain Community Management access and `w_organization_social` for authorised company Pages. Add media upload and use the versioned Posts API to publish. [Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) |
+| Instagram Login | The Meta connector uses a professional account linked to a Facebook Page. A separate Instagram Login integration can use instagram_business_basic and instagram_business_content_publishing for professional accounts. [Instagram Platform changelog](https://developers.facebook.com/docs/instagram/platform/instagram-api/changelog/) |
+| LinkedIn | Register a LinkedIn developer app. Request w_member_social for member posts or obtain Community Management access and w_organization_social for authorised company Pages. Use the versioned Posts API. [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) |
